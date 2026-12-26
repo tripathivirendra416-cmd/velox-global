@@ -1,0 +1,17 @@
+name: Unzip Project
+on: workflow_dispatch
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          unzip -o velox-super-app-build.zip
+          rm -f velox-super-app-build.zip app/temp.txt
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add .
+          git commit -m "Unzipped all files"
+          git push
