@@ -1,3 +1,4 @@
+
 import { drawLogo } from './logo'
 import { fmtDuration, fmtPace } from './format'
 import { getMode } from './modes'
@@ -20,6 +21,51 @@ export const STAT_LABELS: Record<StatKey, string> = {
   topSpeed: 'Top Speed',
 }
 
+export type TemplateId =
+  | 'peak'
+  | 'stack'
+  | 'glass'
+  | 'minimal'
+  | 'army1600'
+  | 'speedo'
+  | 'midnight'
+  | 'sunset'
+  | 'cinematic'
+  | 'marathon'
+  | 'elevation'
+  | 'cyber'
+  | 'magazine'
+  | 'topo'
+  | 'carbon'
+  | 'telemetry'
+
+export interface TemplateMeta {
+  id: TemplateId
+  name: string
+  category: 'Free' | 'PRO'
+  tag: string
+  accent: string
+}
+
+export const TEMPLATES: TemplateMeta[] = [
+  { id: 'peak', name: 'Neon Peak', category: 'Free', tag: 'Classic', accent: '#00F0FF' },
+  { id: 'stack', name: 'Photo Stack', category: 'Free', tag: 'Overlay', accent: '#FFFFFF' },
+  { id: 'glass', name: 'Strava Glass', category: 'Free', tag: 'Social', accent: '#FC4C02' },
+  { id: 'minimal', name: 'Minimal Split', category: 'Free', tag: 'Clean', accent: '#E2E8F0' },
+  { id: 'army1600', name: '1600m Army', category: 'Free', tag: 'Army Prep', accent: '#84CC16' },
+  { id: 'speedo', name: 'Speedometer', category: 'Free', tag: 'Speed', accent: '#38BDF8' },
+  { id: 'midnight', name: 'Midnight Grid', category: 'Free', tag: 'Dark', accent: '#A855F7' },
+  { id: 'sunset', name: 'Sunset Warm', category: 'Free', tag: 'Vibe', accent: '#FB923C' },
+  { id: 'cinematic', name: 'Cinematic Gold', category: 'PRO', tag: 'Premium', accent: '#FACC15' },
+  { id: 'marathon', name: 'Marathon Hero', category: 'PRO', tag: 'Race', accent: '#F43F5E' },
+  { id: 'elevation', name: 'Elevation Pro', category: 'PRO', tag: 'Climb', accent: '#10B981' },
+  { id: 'cyber', name: 'Cyber Pulse', category: 'PRO', tag: 'Neon', accent: '#EC4899' },
+  { id: 'magazine', name: 'Magazine Cover', category: 'PRO', tag: 'Editorial', accent: '#FBBF24' },
+  { id: 'topo', name: 'Trail Topo', category: 'PRO', tag: 'Outdoor', accent: '#2DD4BF' },
+  { id: 'carbon', name: 'Sprint Carbon', category: 'PRO', tag: 'Track', accent: '#EF4444' },
+  { id: 'telemetry', name: 'Elite Telemetry', category: 'PRO', tag: 'Data', accent: '#00F0FF' },
+]
+
 export function statValue(key: StatKey, s: Session | null): string {
   switch (key) {
     case 'distance':
@@ -40,7 +86,7 @@ export function statValue(key: StatKey, s: Session | null): string {
 }
 
 export interface PosterOptions {
-  template: 'peak' | 'stack'
+  template: TemplateId
   session: Session | null
   athlete: string
   badge: string
@@ -48,6 +94,7 @@ export interface PosterOptions {
   zoom: number
   posY: number
   bw: boolean
+  showBrand: boolean
   show: Record<StatKey, boolean>
   display: string
   mono: string
@@ -73,7 +120,6 @@ function photoLayer(o: PosterOptions): HTMLCanvasElement | null {
   const dh = img.naturalHeight * scale
   ctx.drawImage(img, (POSTER_W - dw) / 2, (POSTER_H - dh) * (o.posY / 100), dw, dh)
   if (o.bw) {
-    // Manual pixel pass: iOS Safari lacks CanvasRenderingContext2D.filter.
     const data = ctx.getImageData(0, 0, POSTER_W, POSTER_H)
     const p = data.data
     for (let i = 0; i < p.length; i += 4) {
@@ -101,7 +147,47 @@ function isVehicle(s: Session | null) {
   return !!s && !!getMode(s.modeId).vehicle
 }
 
-function drawPeak(ctx: CanvasRenderingContext2D, o: PosterOptions) {
+function drawFooter(ctx: CanvasRenderingContext2D, o: PosterOptions, accent = '#FFFFFF') {
+  const W = POSTER_W
+  const x0 = 84
+  ctx.shadowBlur = 0
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'alphabetic'
+  spacing(ctx, 2)
+  ctx.font = `700 40px ${o.display}`
+  ctx.fillStyle = '#FFFFFF'
+  ctx.fillText(o.athlete || 'VELOX Athlete', x0, 1858)
+
+  if (o.showBrand) {
+    ctx.textAlign = 'right'
+    ctx.font = `600 28px ${o.display}`
+    ctx.fillStyle = accent
+    ctx.fillText('VELOX • BEYOND EVERY LIMIT', W - x0, 1856)
+  }
+}
+
+function drawBasePhoto(ctx: CanvasRenderingContext2D, o: PosterOptions, topDim = 0.45, botDim = 0.92, fallbackA = '#0C1220', fallbackB = BG) {
+  const W = POSTER_W
+  const H = POSTER_H
+  const photo = photoLayer(o)
+  if (photo) {
+    ctx.drawImage(photo, 0, 0)
+    const fade = ctx.createLinearGradient(0, 0, 0, H)
+    fade.addColorStop(0, `rgba(5,8,15,${topDim})`)
+    fade.addColorStop(0.5, `rgba(5,8,15,${(topDim + botDim) / 2})`)
+    fade.addColorStop(1, `rgba(5,8,15,${botDim})`)
+    ctx.fillStyle = fade
+    ctx.fillRect(0, 0, W, H)
+  } else {
+    const g = ctx.createLinearGradient(0, 0, W, H)
+    g.addColorStop(0, fallbackA)
+    g.addColorStop(1, fallbackB)
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, W, H)
+  }
+}
+
+function drawPeak(ctx: CanvasRenderingContext2D, o: PosterOptions, accent = CYAN, badgeBg = GOLD) {
   const W = POSTER_W
   const H = POSTER_H
   ctx.fillStyle = BG
@@ -109,18 +195,18 @@ function drawPeak(ctx: CanvasRenderingContext2D, o: PosterOptions) {
 
   const photo = photoLayer(o)
   if (photo) {
-    ctx.globalAlpha = 0.45
+    ctx.globalAlpha = 0.48
     ctx.drawImage(photo, 0, 0)
     ctx.globalAlpha = 1
     const fade = ctx.createLinearGradient(0, 0, 0, H)
     fade.addColorStop(0, 'rgba(5,8,15,0.55)')
-    fade.addColorStop(0.5, 'rgba(5,8,15,0.7)')
+    fade.addColorStop(0.5, 'rgba(5,8,15,0.72)')
     fade.addColorStop(1, 'rgba(5,8,15,1)')
     ctx.fillStyle = fade
     ctx.fillRect(0, 0, W, H)
   }
 
-  ctx.strokeStyle = 'rgba(0,240,255,0.07)'
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)'
   ctx.lineWidth = 1
   for (let x = 0; x <= W; x += 72) {
     ctx.beginPath()
@@ -135,26 +221,22 @@ function drawPeak(ctx: CanvasRenderingContext2D, o: PosterOptions) {
     ctx.stroke()
   }
 
-  const halo = ctx.createRadialGradient(W / 2, 250, 0, W / 2, 250, 720)
-  halo.addColorStop(0, 'rgba(0,240,255,0.2)')
-  halo.addColorStop(1, 'rgba(0,240,255,0)')
-  ctx.fillStyle = halo
-  ctx.fillRect(0, 0, W, 1000)
-
-  drawLogo(ctx, W / 2 - 95, 110, 190)
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'alphabetic'
-  spacing(ctx, 22)
-  ctx.font = `700 124px ${o.display}`
-  ctx.shadowColor = CYAN
-  ctx.shadowBlur = 48
-  ctx.fillStyle = CYAN
-  ctx.fillText('VELOX', W / 2 + 11, 440)
-  ctx.shadowBlur = 0
-  spacing(ctx, 10)
-  ctx.font = `500 32px ${o.display}`
-  ctx.fillStyle = 'rgba(255,255,255,0.6)'
-  ctx.fillText('BEYOND EVERY LIMIT', W / 2 + 5, 500)
+  if (o.showBrand) {
+    drawLogo(ctx, W / 2 - 95, 110, 190)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'alphabetic'
+    spacing(ctx, 22)
+    ctx.font = `700 124px ${o.display}`
+    ctx.shadowColor = accent
+    ctx.shadowBlur = 44
+    ctx.fillStyle = accent
+    ctx.fillText('VELOX', W / 2 + 11, 440)
+    ctx.shadowBlur = 0
+    spacing(ctx, 10)
+    ctx.font = `500 32px ${o.display}`
+    ctx.fillStyle = 'rgba(255,255,255,0.65)'
+    ctx.fillText('BEYOND EVERY LIMIT', W / 2 + 5, 500)
+  }
 
   const s = o.session
   const vehicle = isVehicle(s)
@@ -166,11 +248,8 @@ function drawPeak(ctx: CanvasRenderingContext2D, o: PosterOptions) {
   const badge = (o.badge || 'PEAK PR ZONE').toUpperCase()
   const bw = ctx.measureText(badge).width + 76
   rr(ctx, x0, 930, bw, 80, 40)
-  ctx.shadowColor = 'rgba(250,204,21,0.6)'
-  ctx.shadowBlur = 30
-  ctx.fillStyle = GOLD
+  ctx.fillStyle = badgeBg
   ctx.fill()
-  ctx.shadowBlur = 0
   ctx.fillStyle = BG
   ctx.textBaseline = 'middle'
   ctx.fillText(badge, x0 + 38, 972)
@@ -178,7 +257,7 @@ function drawPeak(ctx: CanvasRenderingContext2D, o: PosterOptions) {
   ctx.textBaseline = 'alphabetic'
   spacing(ctx, 10)
   ctx.font = `600 52px ${o.display}`
-  ctx.fillStyle = CYAN
+  ctx.fillStyle = accent
   ctx.fillText((s ? getMode(s.modeId).label : 'Running').toUpperCase(), x0, 1100)
 
   const main = vehicle ? (s?.topSpeed ?? 0).toFixed(0) : (s?.distanceKm ?? 0).toFixed(2)
@@ -186,16 +265,15 @@ function drawPeak(ctx: CanvasRenderingContext2D, o: PosterOptions) {
   spacing(ctx, -6)
   ctx.font = `700 250px ${o.mono}`
   ctx.fillStyle = '#FFFFFF'
-  ctx.shadowColor = CYAN
-  ctx.shadowBlur = 70
+  ctx.shadowColor = accent
+  ctx.shadowBlur = 50
   ctx.fillText(main, x0 - 8, 1340)
   const mw = ctx.measureText(main).width
-  ctx.shadowBlur = 30
+  ctx.shadowBlur = 0
   spacing(ctx, 2)
   ctx.font = `600 84px ${o.display}`
-  ctx.fillStyle = CYAN
+  ctx.fillStyle = accent
   ctx.fillText(unit, x0 + mw + 20, 1340)
-  ctx.shadowBlur = 0
 
   const order: StatKey[] = ['distance', vehicle ? 'topSpeed' : 'pace', 'time', 'elev', 'steps', 'maxElev', vehicle ? 'pace' : 'topSpeed']
   const keys = order.filter((k, i, a) => o.show[k] && a.indexOf(k) === i).slice(0, 4)
@@ -208,12 +286,14 @@ function drawPeak(ctx: CanvasRenderingContext2D, o: PosterOptions) {
     rr(ctx, cx, cy, cw, ch, 28)
     ctx.fillStyle = 'rgba(12,18,32,0.88)'
     ctx.fill()
-    ctx.strokeStyle = 'rgba(0,240,255,0.38)'
+    ctx.strokeStyle = accent
+    ctx.globalAlpha = 0.45
     ctx.lineWidth = 2
     ctx.stroke()
+    ctx.globalAlpha = 1
     spacing(ctx, 6)
     ctx.font = `600 28px ${o.display}`
-    ctx.fillStyle = 'rgba(255,255,255,0.55)'
+    ctx.fillStyle = 'rgba(255,255,255,0.6)'
     ctx.fillText(STAT_LABELS[k].toUpperCase(), cx + 36, cy + 60)
     spacing(ctx, 0)
     ctx.font = `700 60px ${o.mono}`
@@ -221,14 +301,7 @@ function drawPeak(ctx: CanvasRenderingContext2D, o: PosterOptions) {
     ctx.fillText(statValue(k, s), cx + 36, cy + 134)
   })
 
-  spacing(ctx, 2)
-  ctx.font = `700 40px ${o.display}`
-  ctx.fillStyle = '#FFFFFF'
-  ctx.fillText(o.athlete || 'VELOX Athlete', x0, 1858)
-  ctx.textAlign = 'right'
-  ctx.font = `500 28px ${o.display}`
-  ctx.fillStyle = 'rgba(255,255,255,0.55)'
-  ctx.fillText('© VELOX Global', W - x0, 1856)
+  drawFooter(ctx, o, accent)
 }
 
 function drawStack(ctx: CanvasRenderingContext2D, o: PosterOptions) {
@@ -237,76 +310,3 @@ function drawStack(ctx: CanvasRenderingContext2D, o: PosterOptions) {
   const photo = photoLayer(o)
   if (photo) {
     ctx.drawImage(photo, 0, 0)
-  } else {
-    const g = ctx.createLinearGradient(0, 0, W, H)
-    g.addColorStop(0, '#0C1220')
-    g.addColorStop(1, BG)
-    ctx.fillStyle = g
-    ctx.fillRect(0, 0, W, H)
-  }
-
-  const left = ctx.createLinearGradient(0, 0, W * 0.78, 0)
-  left.addColorStop(0, 'rgba(5,8,15,0.82)')
-  left.addColorStop(0.55, 'rgba(5,8,15,0.35)')
-  left.addColorStop(1, 'rgba(5,8,15,0)')
-  ctx.fillStyle = left
-  ctx.fillRect(0, 0, W, H)
-  const bottom = ctx.createLinearGradient(0, H - 420, 0, H)
-  bottom.addColorStop(0, 'rgba(5,8,15,0)')
-  bottom.addColorStop(1, 'rgba(5,8,15,0.75)')
-  ctx.fillStyle = bottom
-  ctx.fillRect(0, H - 420, W, 420)
-
-  const x0 = 84
-  drawLogo(ctx, x0, 96, 120)
-  ctx.textAlign = 'left'
-  ctx.textBaseline = 'middle'
-  spacing(ctx, 14)
-  ctx.font = `700 76px ${o.display}`
-  ctx.fillStyle = '#FFFFFF'
-  ctx.shadowColor = 'rgba(0,0,0,0.5)'
-  ctx.shadowBlur = 20
-  ctx.fillText('VELOX', x0 + 146, 158)
-
-  const s = o.session
-  const keys = STAT_KEYS.filter((k) => o.show[k])
-  const top = 400
-  const step = keys.length ? Math.min(220, (1680 - top) / keys.length) : 0
-  ctx.textBaseline = 'alphabetic'
-  keys.forEach((k, i) => {
-    const y = top + i * step
-    spacing(ctx, 2)
-    ctx.font = `500 40px ${o.display}`
-    ctx.fillStyle = 'rgba(255,255,255,0.78)'
-    ctx.fillText(STAT_LABELS[k], x0, y + 40)
-    spacing(ctx, -2)
-    ctx.font = `700 ${step < 190 ? 88 : 104}px ${o.display}`
-    ctx.fillStyle = '#FFFFFF'
-    ctx.fillText(statValue(k, s), x0 - 4, y + 40 + (step < 190 ? 92 : 110))
-  })
-
-  ctx.shadowBlur = 0
-  spacing(ctx, 6)
-  ctx.font = `700 34px ${o.display}`
-  ctx.fillStyle = GOLD
-  if (o.badge) ctx.fillText(o.badge.toUpperCase(), x0, 1780)
-  spacing(ctx, 1)
-  ctx.font = `700 42px ${o.display}`
-  ctx.fillStyle = '#FFFFFF'
-  ctx.fillText(o.athlete || 'VELOX Athlete', x0, 1846)
-  ctx.textAlign = 'right'
-  ctx.font = `500 28px ${o.display}`
-  ctx.fillStyle = 'rgba(255,255,255,0.7)'
-  ctx.fillText('© VELOX Global', W - x0, 1846)
-}
-
-export function drawPoster(canvas: HTMLCanvasElement, o: PosterOptions) {
-  canvas.width = POSTER_W
-  canvas.height = POSTER_H
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return
-  ctx.save()
-  if (o.template === 'peak') drawPeak(ctx, o)
-  else drawStack(ctx, o)
-  ctx.restore()
-}
